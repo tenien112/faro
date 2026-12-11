@@ -54,11 +54,14 @@ thead th.p{color:var(--patera)} thead th.t{color:var(--taxi)}
 tbody td{border-bottom:1px solid color-mix(in srgb,var(--sonda) 45%,transparent)}
 td.franja b{display:block;font-weight:600}
 td.franja span{font-size:.8rem;color:var(--suave)}
-td.num{font:700 1.55rem/1 "Open Sans",Arial,sans-serif;width:28%}
+td.franja em{display:block;font-style:normal;font-size:.8rem;font-weight:600;color:var(--tinta);margin-top:3px;white-space:nowrap}
+tr.total td.franja em{color:#fff}
+td.num{font:700 1.55rem/1 "Open Sans",Arial,sans-serif;width:28%;white-space:nowrap}
+tr.total td.num{font-size:1.8rem}
 td.num small{display:block;height:5px;border-radius:3px;margin-top:6px;background:var(--sonda)}
 td.num small i{display:block;height:100%;border-radius:3px}
 tr.total td{background:var(--mar);color:#fff;border:none}
-tr.total td.num{font-size:2.1rem}
+
 tr.total td.franja span{color:#cfdde4}
 .factores{margin-top:14px;background:var(--papel);border-radius:14px;border:1px solid var(--sonda);padding:4px 16px 12px}
 .factores summary{cursor:pointer;font:600 1.1rem "Open Sans",Arial,sans-serif;padding:10px 0}
@@ -103,7 +106,7 @@ footer{text-align:center;font-size:.85rem;color:var(--suave);padding:18px 0 26px
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-const APP_VERSION = '2026.12.03-2';
+const APP_VERSION = '2026.12.11-1';
 
 /* ---------- Ruta Argelia - Cartagena (3 puntos) ---------- */
 const PUNTOS = [
@@ -226,6 +229,14 @@ function calcular(){
     const idxs = porDia[fecha]; if(idxs.length<24) return;
     const mes = +fecha.slice(5,7)-1, temp = TEMPORADA[mes];
     const dia = {fecha, temp, franjas:[], tipos:{}};
+    // oleaje y viento medios en la ruta (3 puntos) durante cada franja y el día
+    const medio = hs=>{ let o=0,no=0,v=0,nv=0;
+      for(const h of hs){ const k=idxs[h]; for(let p=0;p<PUNTOS.length;p++){
+        const a=DATOS.ola[p][k], b=DATOS.vel[p][k];
+        if(a!=null&&!isNaN(a)){o+=a;no++;} if(b!=null&&!isNaN(b)){v+=b;nv++;} } }
+      return {ola:no?o/no:null, vto:nv?v/nv:null}; };
+    dia.mar = FRANJAS.map(F=>medio([0,1,2,3,4,5].map(x=>F.d+x)));
+    dia.marDia = medio([...Array(24).keys()]);
     for(const tipo of ['patera','taxi']){
       const T=TIPOS[tipo]; const fr=[]; let peorOla=0, peorV=0, dirV=0, sO=[], sV=[];
       let valido=true;
@@ -257,6 +268,12 @@ function fechaTxt(f, largo){
   const d=new Date(f+'T12:00:00');
   return largo ? `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}` : `${d.getDate()} ${MESES[d.getMonth()]}`;
 }
+function marTxt(m){
+  if(!m||(m.ola==null&&m.vto==null)) return '';
+  const o=m.ola==null?'–':m.ola.toFixed(1).replace('.',',')+' m';
+  const v=m.vto==null?'–':Math.round(m.vto)+' kn';
+  return `<em>Ola ${o} · Viento ${v}</em>`;
+}
 function celda(p){
   if(p==null) return '<td class="num">–</td>';
   return `<td class="num" style="color:${color(p)}">${p} %<small><i style="width:${p}%;background:${color(p)}"></i></small></td>`;
@@ -276,11 +293,11 @@ function pintar(){
   pintarDias();
   const d=RES[diaSel]; if(!d){ $('tabla').innerHTML='<div class="cargando">Sin datos para ese día.</div>'; return; }
   const P=d.tipos.patera, X=d.tipos.taxi;
-  let filas = FRANJAS.map((F,i)=>`<tr><td class="franja"><b>${F.n}</b><span>${F.h}</span></td>${celda(P.fr[i])}${celda(X.fr[i])}</tr>`).join('');
-  filas += `<tr class="total"><td class="franja"><b>Día completo</b><span>${fechaTxt(d.fecha)}</span></td>
+  let filas = FRANJAS.map((F,i)=>`<tr><td class="franja"><b>${F.n}</b><span>${F.h}</span>${marTxt(d.mar[i])}</td>${celda(P.fr[i])}${celda(X.fr[i])}</tr>`).join('');
+  filas += `<tr class="total"><td class="franja"><b>Día completo</b><span>${fechaTxt(d.fecha)}</span>${marTxt(d.marDia)}</td>
     <td class="num">${P.total==null?'–':P.total+' %'}</td><td class="num">${X.total==null?'–':X.total+' %'}</td></tr>`;
   $('tabla').innerHTML = `<h2>Llegada el ${fechaTxt(d.fecha,true)}</h2>
-    <p class="sub">Probabilidad de que llegue una embarcación en cada franja horaria</p>
+    <p class="sub">Probabilidad de que llegue una embarcación en cada franja horaria. Ola y viento: valores medios en la ruta durante la franja.</p>
     <table><thead><tr><th>Hora de llegada</th><th class="p">Patera</th><th class="t">Taxi</th></tr></thead><tbody>${filas}</tbody></table>`;
   const ff = (v,s='')=>v==null?'–':v+s;
   $('factoresBody').innerHTML = `<table>
