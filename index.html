@@ -58,6 +58,8 @@ td.franja em{display:block;font-style:normal;font-size:.8rem;font-weight:600;col
 tr.total td.franja em{color:#fff}
 td.num{font:700 1.55rem/1 "Open Sans",Arial,sans-serif;width:28%;white-space:nowrap}
 tr.total td.num{font-size:1.8rem}
+td.num .trav{display:block;font:600 .68rem/1.25 "Open Sans",Arial,sans-serif;color:var(--suave);margin-top:5px;white-space:normal}
+tr.total td.num .trav{color:#cfdde4}
 td.num small{display:block;height:5px;border-radius:3px;margin-top:6px;background:var(--sonda)}
 td.num small i{display:block;height:100%;border-radius:3px}
 tr.total td{background:var(--mar);color:#fff;border:none}
@@ -106,7 +108,7 @@ footer{text-align:center;font-size:.85rem;color:var(--suave);padding:18px 0 26px
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-const APP_VERSION = '2026.12.11-1';
+const APP_VERSION = '2026.12.13-1';
 
 /* ---------- Ruta Argelia - Cartagena (3 puntos) ---------- */
 const PUNTOS = [
@@ -116,8 +118,8 @@ const PUNTOS = [
 ];
 const RUMBO = 345;          // rumbo aproximado hacia Cartagena (grados)
 const TIPOS = {
-  patera:{dur:20, olaOk:0.5, olaMax:1.5, vOk:8,  vMax:20, franja:[1.0,0.75,0.6,0.9]},
-  taxi:  {dur:5,  olaOk:1.0, olaMax:2.5, vOk:12, vMax:28, franja:[1.0,0.7,0.6,0.95]}
+  patera:{dur:20, olaOk:0.5, olaMax:1.5, vOk:8,  vMax:20, franja:[1.0,0.9,0.85,1.0]},
+  taxi:  {dur:5,  olaOk:1.0, olaMax:2.5, vOk:12, vMax:28, franja:[1.0,0.9,0.85,1.0]}
 };
 const TEMPORADA = [0.55,0.55,0.6,0.7,0.85,1,1,1,1,0.9,0.7,0.6]; // ene..dic
 const FRANJAS = [
@@ -238,7 +240,7 @@ function calcular(){
     dia.mar = FRANJAS.map(F=>medio([0,1,2,3,4,5].map(x=>F.d+x)));
     dia.marDia = medio([...Array(24).keys()]);
     for(const tipo of ['patera','taxi']){
-      const T=TIPOS[tipo]; const fr=[]; let peorOla=0, peorV=0, dirV=0, sO=[], sV=[];
+      const T=TIPOS[tipo]; const fr=[], trav=[]; let peorOla=0, peorV=0, dirV=0, sO=[], sV=[];
       let valido=true;
       FRANJAS.forEach((F,fi)=>{
         let mejor=null;
@@ -252,11 +254,12 @@ function calcular(){
         }
         if(!mejor) valido=false;
         fr.push(mejor?Math.round(mejor.p):null);
+        trav.push(mejor?{ola:mejor.olaMax, vto:mejor.vBrutoMax}:null);
       });
       const vals = fr.filter(v=>v!=null).sort((a,b)=>b-a);
       const total = vals.length ? Math.round(Math.min(97, vals[0] + (100-vals[0])*0.25*((vals[1]||0)/100))) : null;
       const media = a=>a.length?Math.round(100*a.reduce((x,y)=>x+y,0)/a.length):null;
-      dia.tipos[tipo]={fr, total, valido, peorOla, peorV, dirV, fOla:media(sO), fVto:media(sV)};
+      dia.tipos[tipo]={fr, trav, total, valido, peorOla, peorV, dirV, fOla:media(sO), fVto:media(sV)};
     }
     RES.push(dia);
   });
@@ -274,9 +277,10 @@ function marTxt(m){
   const v=m.vto==null?'–':Math.round(m.vto)+' kn';
   return `<em>Ola ${o} · Viento ${v}</em>`;
 }
-function celda(p){
+function celda(p, t){
   if(p==null) return '<td class="num">–</td>';
-  return `<td class="num" style="color:${color(p)}">${p} %<small><i style="width:${p}%;background:${color(p)}"></i></small></td>`;
+  const tv = t ? `<span class="trav">travesía: ola hasta ${t.ola.toFixed(1).replace('.',',')} m · ${Math.round(t.vto)} kn</span>` : '';
+  return `<td class="num" style="color:${color(p)}">${p} %<small><i style="width:${p}%;background:${color(p)}"></i></small>${tv}</td>`;
 }
 function pintarDias(){
   const hoy = new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Madrid'});
@@ -293,17 +297,18 @@ function pintar(){
   pintarDias();
   const d=RES[diaSel]; if(!d){ $('tabla').innerHTML='<div class="cargando">Sin datos para ese día.</div>'; return; }
   const P=d.tipos.patera, X=d.tipos.taxi;
-  let filas = FRANJAS.map((F,i)=>`<tr><td class="franja"><b>${F.n}</b><span>${F.h}</span>${marTxt(d.mar[i])}</td>${celda(P.fr[i])}${celda(X.fr[i])}</tr>`).join('');
+  let filas = FRANJAS.map((F,i)=>`<tr><td class="franja"><b>${F.n}</b><span>${F.h}</span>${marTxt(d.mar[i])}</td>${celda(P.fr[i],P.trav[i])}${celda(X.fr[i],X.trav[i])}</tr>`).join('');
   filas += `<tr class="total"><td class="franja"><b>Día completo</b><span>${fechaTxt(d.fecha)}</span>${marTxt(d.marDia)}</td>
     <td class="num">${P.total==null?'–':P.total+' %'}</td><td class="num">${X.total==null?'–':X.total+' %'}</td></tr>`;
   $('tabla').innerHTML = `<h2>Llegada el ${fechaTxt(d.fecha,true)}</h2>
-    <p class="sub">Probabilidad de que llegue una embarcación en cada franja horaria. Ola y viento: valores medios en la ruta durante la franja.</p>
+    <p class="sub">Probabilidad de que llegue una embarcación en cada franja horaria. Ola y viento de la izquierda: medios en la ruta durante la franja. Lo que cuenta es el mar de toda la travesía hasta llegar a esa hora (patera 20 h, taxi 5 h): debajo de cada porcentaje sale la ola y el viento más fuertes que se encontraría.</p>
     <table><thead><tr><th>Hora de llegada</th><th class="p">Patera</th><th class="t">Taxi</th></tr></thead><tbody>${filas}</tbody></table>`;
   const ff = (v,s='')=>v==null?'–':v+s;
   $('factoresBody').innerHTML = `<table>
     <tr><td></td><td style="color:var(--patera)">Patera</td><td style="color:var(--taxi)">Taxi</td></tr>
     <tr><td>Oleaje en la ruta</td><td>${ff(P.fOla,' %')}</td><td>${ff(X.fOla,' %')}</td></tr>
     <tr><td>Viento en la ruta</td><td>${ff(P.fVto,' %')}</td><td>${ff(X.fVto,' %')}</td></tr>
+    <tr><td>Hora de llegada (de noche se arriesgan algo más)</td><td colspan="2">madrugada y noche 100 % · mañana 90 % · tarde 85 %</td></tr>
     <tr><td>Temporada (${MESES[+d.fecha.slice(5,7)-1]})</td><td>${Math.round(d.temp*100)} %</td><td>${Math.round(d.temp*100)} %</td></tr>
     <tr><td>Ola máxima encontrada</td><td>${P.peorOla.toFixed(1)} m</td><td>${X.peorOla.toFixed(1)} m</td></tr>
     <tr><td>Viento máximo</td><td>${Math.round(P.peorV)} kn ${rumboTxt(P.dirV)}</td><td>${Math.round(X.peorV)} kn ${rumboTxt(X.dirV)}</td></tr>
