@@ -108,7 +108,7 @@ footer{text-align:center;font-size:.85rem;color:var(--suave);padding:18px 0 26px
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-const APP_VERSION = '2026.12.13-1';
+const APP_VERSION = '2026.12.19-1';
 
 /* ---------- Ruta Argelia - Cartagena (3 puntos) ---------- */
 const PUNTOS = [
@@ -144,7 +144,8 @@ function color(p){ return p>65?'var(--alto)':p>=35?'var(--medio)':'var(--bajo)';
 
 /* ---------- Datos ---------- */
 const MOD_OLA = ['meteofrance_wave','ecmwf_wam025','ncep_gfswave025'];
-const MOD_VTO = ['ecmwf_ifs025','meteofrance_seamless','icon_seamless','gfs_seamless'];
+const MOD_VTO = ['ecmwf_ifs025','meteofrance_seamless','icon_seamless','gfs_seamless','ecmwf_aifs025_single','ukmo_seamless'];
+const MOD_DWD = ['dwd_ewam','dwd_gwam']; // oleaje alemán: europeo fino (3 días) y global después, cuentan como uno
 function mediaSerie(arr){ // media hora a hora ignorando huecos
   const n=Math.max(...arr.map(a=>a.length)); const out=[];
   for(let i=0;i<n;i++){ const v=arr.map(a=>a[i]).filter(x=>x!=null&&!isNaN(x)); out.push(v.length?v.reduce((p,q)=>p+q,0)/v.length:null); }
@@ -169,9 +170,12 @@ async function cargar(){
   let M=null, V=null, nO=0, nV=0;
   // oleaje: varios modelos
   try{
-    const r=await pedir(base+'&models='+MOD_OLA.join(','));
+    const r=await pedir(base+'&models='+MOD_OLA.concat(MOD_DWD).join(','));
     const horas=r[0].hourly.time;
-    const ola=r.map(p=>{ const series=MOD_OLA.map(m=>p.hourly['wave_height_'+m]).filter(a=>a&&a.some(v=>v!=null)); nO=Math.max(nO,series.length); return series.length?mediaSerie(series):null; });
+    const ola=r.map(p=>{ const series=MOD_OLA.map(m=>p.hourly['wave_height_'+m]);
+      const e=p.hourly.wave_height_dwd_ewam, g=p.hourly.wave_height_dwd_gwam;
+      if(e||g){ const n=(e||g).length; series.push(Array.from({length:n},(_,i)=>(e&&e[i]!=null)?e[i]:(g?g[i]:null))); }
+      const ok=series.filter(a=>a&&a.some(v=>v!=null)); nO=Math.max(nO,ok.length); return ok.length?mediaSerie(ok):null; });
     if(ola.every(Boolean)) M={horas,ola};
   }catch(e){}
   if(!M){ const r=await pedir(base); M={horas:r[0].hourly.time, ola:r.map(p=>p.hourly.wave_height)}; nO=1; }
