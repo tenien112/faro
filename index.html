@@ -108,7 +108,7 @@ footer{text-align:center;font-size:.85rem;color:var(--suave);padding:18px 0 26px
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-const APP_VERSION = '2026.12.19-1';
+const APP_VERSION = '2026.12.22-1';
 
 /* ---------- Ruta Argelia - Cartagena (3 puntos) ---------- */
 const PUNTOS = [
@@ -342,7 +342,8 @@ async function iniciar(forzar){
 $('btnActualizar').onclick=()=>iniciar(true);
 
 /* ---------- Versión y aviso de actualización ---------- */
-$('ver').textContent='v'+APP_VERSION;
+// Pie: versión y fecha de la última actualización (la fecha sale de APP_VERSION, no hay que tocarla aparte)
+{ const f = APP_VERSION.split("-")[0].split("."); document.getElementById("ver").textContent = `Versión ${APP_VERSION} · Actualizada el ${f[2]}/${f[1]}/${f[0]}`; }
 try{
   const prev=localStorage.getItem('atalaya_ver');
   if(prev && prev!==APP_VERSION) setTimeout(()=>toast('ATALAYA se ha actualizado',4500),600);
